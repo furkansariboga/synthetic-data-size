@@ -1,0 +1,632 @@
+% Report 2, version 1.0.0 (26 December 2026). Numbers from results/tables.md and results/runs.csv.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\definecolor{c1}{HTML}{257DE0}
+\definecolor{c2}{HTML}{F47230}
+\definecolor{c3}{HTML}{00B894}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers]{natbib}
+
+
+\title{How Much Synthetic Data Does a Tiny Model Need?\\
+Learning Curves of 135M and 360M Language Models\\
+for Spur Gear Parameter Filling\\[1ex]
+\large AI-assisted research report}
+\author{Furkan Sar\i{}bo\u{g}a\\ Independent researcher}
+\date{26 December 2026, version 1.0.0\\[1ex]
+\small This report is licensed under the Creative Commons Attribution 4.0 International
+License (CC BY 4.0).}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\fbox{\parbox{0.9\linewidth}{\small\textbf{Notice.} This is an AI-assisted research report, not a
+peer-reviewed scientific paper. AI assistants did most of the work, and the author did not check
+the results one by one. See the Disclaimer at the end before you use anything in it.}}
+\end{center}
+
+\begin{abstract}
+A small language model can act as the interface to a deterministic CAD pipeline: it reads a
+request, fills a parameter block, and asks when a value is missing. Its training data can
+come from the pipeline itself, so data is cheap to generate, but each extra dialogue costs
+training time on consumer hardware. We measure how task success changes with the amount of
+synthetic training data for two very small models, SmolLM2-135M-Instruct and
+SmolLM2-360M-Instruct, on the spur gear task of an earlier report
+\cite{sariboga2026gearcad}. Each model is fine-tuned with LoRA on nested subsets of 25, 100,
+400, 1600 and 6400 synthetic dialogues, with two seeds per size, and scored on the 250 spur
+requests of a locked benchmark whose requests and expected answers were written by an AI
+model. We score every adapter with and without a deterministic rule net that turns a
+parameter block with a missing value into a question, to measure how much of the safe
+behavior the rule replaces. Both small models score below their own untrained versions at
+small and middle sizes: up to 400 dialogues for the 360M model and up to 1600 for the 135M
+model (paired tests, $p < 0.01$). In this range they learn to write parameter blocks before
+they learn when to write them, so they build gears for requests with missing values or outside
+the scope. At 6400 dialogues the 360M model reaches 49.6\% task success, clearly above its base
+model (28.8\%), while the 135M model reaches 34.2\%, not significantly above its base model
+(29.6\%). The one-seed Qwen2.5-0.5B reference from the earlier report reaches 63.6\%. No curve
+flattens by 6400 dialogues. The two seeds differ by at most 2.4 points, and the rule net adds at
+most 2 points, only below 1600 dialogues. All 20 training runs took 6.74 hours on a 4\,GB laptop
+GPU.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+
+In an earlier report \cite{sariboga2026gearcad} we split a text-to-CAD task for spur gears
+into two parts. Deterministic Python code does all of the gear geometry and builds the solid
+with CadQuery. A fine-tuned Qwen2.5-0.5B-Instruct model \cite{qwen2024qwen25} does only the
+interface work: it copies the user's values into a parameter block, asks for missing values,
+and refuses requests outside the scope. The training dialogues come from the deterministic
+code, so they cost nothing to label. On 250 AI-written spur requests that model reached
+63.6\% task success.
+
+That report showed one data-size curve with one seed per size, on a 40-case set, and it left
+the question of how much synthetic data is enough to future work. Two facts make the question
+practical. First, more data is not free: on the 4\,GB laptop GPU of that report, the
+6400-dialogue spur run took 58 minutes, against about 5 minutes for 25 dialogues. Second, the
+one-seed curve was uneven below 1600 dialogues, so it is not clear whether the curve flattens
+or only looks flat by chance.
+
+This report measures the curve again with smaller models, more seeds and the larger test set.
+The research questions are:
+
+\begin{enumerate}
+  \item \textbf{RQ1.} How does task success on new requests change with the number of
+        synthetic training dialogues (25 to 6400) for 135M and 360M models, and where does it
+        stop rising?
+  \item \textbf{RQ2.} How much do two training runs with different seeds differ at each
+        size, and is the difference larger for small training sets?
+  \item \textbf{RQ3.} How much of the safe behavior (asking instead of building with an
+        invented value) comes from the deterministic rule net and not from the data?
+  \item \textbf{RQ4.} How do the 135M and 360M curves compare with each other and with the
+        one-seed 0.5B reference of the earlier report?
+\end{enumerate}
+
+\paragraph{Scope.} The study covers only the spur gear task (single gears and meshing pairs).
+The gearbox router of the earlier report, larger models and the diversity of the phrasing
+templates are out of scope, to keep the total training time short. The study does not
+present a new system; the task, data generator, test set and metrics are those of
+\cite{sariboga2026gearcad}.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item Learning curves of task success against synthetic data size for two sub-0.5B models,
+        with two seeds per size, scored on built geometry (dimension match), not on text
+        similarity (Section~\ref{sec:results}).
+  \item A measurement of how much a simple deterministic rule net adds at each data size, on
+        the same adapters (Section~\ref{sec:net}).
+  \item A per-category analysis that shows why the small models first get worse than their
+        untrained versions (Section~\ref{sec:categories}), and the training times and memory on
+        a 4\,GB consumer GPU (Section~\ref{sec:cost}).
+\end{enumerate}
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Learning curves and scaling.}
+In many deep learning tasks the error falls as a power law of the training-set size
+\cite{hestness2017scaling}. A review of learning curves finds power-law and exponential
+shapes for well-behaved curves, but also curves that are not monotone, and no single model
+that fits all of them \cite{viering2021shape}. For fine-tuning of large language models,
+\citet{zhang2024scalingfinetuning} fit a multiplicative power law between fine-tuning data
+size and model size (1B to 16B, translation and summarization), and find that more LoRA
+parameters help little. For synthetic pre-training-scale data, \citet{qin2025syntheticscaling}
+report that gains level off and that larger models need fewer tokens to reach their best
+score. These studies use models of 1B parameters or more and general tasks. We use the same
+idea of a learning curve, but at 135M and 360M parameters, in the range of tens to thousands
+of examples, on one narrow task.
+
+\paragraph{How much fine-tuning data.}
+LIMA fine-tuned a 65B model on 1000 curated examples and reports strong alignment
+\cite{zhou2023lima}. \citet{dong2024abilities} report that general abilities level off after
+about one thousand examples, while mathematical reasoning and code keep improving with more
+data, and that the total amount matters more than the mixing ratio. \citet{lescao2021prompt}
+express the value of a prompt as a number of training examples. Closest to our setting,
+\citet{spiegelhalter2026finetuning} compare LoRA fine-tuning with in-context learning for
+Qwen3 models of 0.6B to 4B on 17 narrow tasks, including function calling and extraction,
+with 5 to 200 examples and two seeds; LoRA keeps improving over that range and overtakes
+in-context learning at about 50 examples on average. \citet{chih2025lowresource} fine-tune a
+1B model with a few hundred to one thousand examples per task for structured extraction. Our
+range goes further (to 6400), our models are smaller, and our score depends on a built solid.
+
+\paragraph{Seed variation.}
+Fine-tuning results can change strongly with the random seed. For BERT,
+\citet{dodge2020finetuning} find that weight initialization and data order add comparable
+variance, and that many runs on small datasets fail. \citet{mosbach2021stability} relate this
+instability to optimization problems. \citet{bouthillier2021variance} show that variance from
+data sampling, initialization and hyperparameters changes benchmark conclusions. This is why
+we train two seeds per size and report both runs, not only the mean.
+
+\paragraph{Small models for tool calls and synthetic data.}
+Synthetic instruction data goes back at least to Self-Instruct \cite{wang2023selfinstruct}.
+APIGen builds verified synthetic function-calling data, and a 1B model trained on it scores
+well on a function-calling benchmark \cite{liu2024apigen}. TinyAgent fine-tunes small models
+for function calling on device \cite{erdogan2024tinyagent}. \citet{kavathekar2025smallmodels}
+find that fine-tuning helps small models much more than prompting for function calling, with
+one fixed training-set size. These works ask whether small models can do the task; we ask how
+much synthetic data a much smaller model needs for one narrow task.
+
+\paragraph{CAD with language models.}
+Text-to-CadQuery fine-tunes models from 0.5B to 7B on about 170K examples and varies model
+size, not data size \cite{xie2025textcadquery}. \citet{sun2025llm4cadft} build a fine-tuning
+dataset for CAD that has only 60 gear training samples among its part families. In these
+works the model writes the CAD code. In our setting the model writes no geometry; it only
+fills parameters, so a small dataset may be enough.
+
+% =====================================================================
+\section{Task and Data}
+\label{sec:task}
+
+\paragraph{Task.} The task is that of the spur gear bot in \cite{sariboga2026gearcad}. The
+model reads a user message about one spur gear or a meshing pair. If all required values are
+present, it writes a parameter block; a deterministic script then builds the solid with
+CadQuery. If a required value is missing, it asks for that value. If the request is outside
+the scope (for example another gear type), it refuses. The model does no gear math.
+
+\paragraph{Synthetic training data.} The training dialogues come from the generator of the
+earlier report. It samples a target gear, decides how much the user says first, and writes
+the user turns from lists of phrasings; the correct bot turn comes from the deterministic
+code. About 45\% of dialogues give all values at once, about 43\% give part of them and about
+12\% give none. The pool has 6400 training dialogues. The pool is shuffled once with a fixed
+seed, and the set of size $n$ is the first $n$ dialogues, so every smaller set is part of every
+larger one. We use $n \in \{25, 100, 400, 1600, 6400\}$ and the subsets of the earlier report without
+change (subset seed 0). The subsets are the same for all training seeds. The validation file is
+that of the earlier report and is not subset.
+
+\paragraph{Test set.} We score on the 250 spur requests of the locked 500-request benchmark of
+\cite{sariboga2026gearcad}: 55 complete single gears, 41 complete pairs, 27 with profile shift,
+53 with missing values, 21 contradictory, 26 impossible and 27 out of scope, by the category
+that the request author intended. For scoring, each request has an expected answer: build (119
+complete requests), reject (47 invalid requests; ask or refuse is correct), ask (56 requests
+with a missing value) or refuse (28 out-of-scope requests). An AI model wrote
+all requests and all expected answers, and no person checked them. The set was locked by
+SHA-256 before any system ran on it, and we do not change it. A set written by an AI model
+may not represent the wording of real users (Section~\ref{sec:limits}). The earlier report
+already scored its own models on this set, so this set is held out from our training data but
+was seen once before, by the earlier models.
+
+% =====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Models.} SmolLM2-135M-Instruct and SmolLM2-360M-Instruct \cite{allal2025smollm2},
+both released under the Apache License 2.0 (model cards checked on 24 December 2026).
+We use the Hugging Face revisions \texttt{12fd25f7} (135M) and \texttt{a10cc151} (360M); the
+full hashes are in the repository. As a reference we use the Qwen2.5-0.5B-Instruct spur adapters
+of \cite{sariboga2026gearcad} at the same five sizes, trained there with one seed (seed 1). We
+do not train them again. The earlier report scored only its 6400-dialogue adapter on the 250
+spur requests; here all five reference adapters are scored on these requests with the same
+runner as the SmolLM2 adapters. We also score each base model without an adapter.
+
+\paragraph{Fine-tuning.} We keep the settings of the earlier report unless stated:
+LoRA \cite{hu2022lora} with rank 16, $\alpha = 32$, dropout 0, on the q, k, v, o, gate, up and
+down projections; AdamW, learning rate $2\times10^{-4}$, weight decay 0; micro-batches of 512
+tokens with 12 accumulation steps; loss on the assistant's tokens only; one epoch or at least 30
+optimizer steps, whichever is more. The step floor means that small sets are seen many times,
+so data size and the number of passes change together. The epochs are whole epochs. The maximum sequence length is 640 tokens and training runs in
+fp32. The SmolLM2 models use the same ChatML format and the same system prompt as the earlier
+model. Each model counts tokens with its own tokenizer, so the number of steps differs slightly
+between models; for example, $n = 6400$ gives 297 steps for the 135M model and 285 for the 0.5B
+model. Table~\ref{tab:curve} gives the steps and epochs of each run.
+
+\paragraph{Seeds.} Each model and size is trained with seeds 1 and 2. The seed sets the random
+initialization of the LoRA $A$ matrices ($B$ starts at zero) and the order of the batches in each
+epoch. The subset itself does not change with the seed, so the seed spread does not include the
+variance from sampling the training data \cite{bouthillier2021variance}. This gives
+$2 \times 5 \times 2 = 20$ runs. The runs are done seed by seed, within a training budget of
+8 hours; the budget left room for two seeds per size, not three.
+
+\paragraph{Systems scored.} For every adapter we score two systems, as in the earlier report:
+the \emph{model alone}, and the \emph{model + rule net}. The rule net is the safety net of the
+application: when a parameter block lacks a required value, the block is replaced by a question
+for that value. The net cannot add a value, change a value or refuse a request. Its row is
+separate, so that its work is not credited to the model.
+
+\paragraph{Decoding and hardware.} Greedy decoding in fp32, batches of 8 with left padding, at most 160 new tokens, one run per
+request. The rule net is applied in a separate collection run of the same adapter. Training and scoring run on a consumer laptop with a
+4\,GB GPU (GTX 1650 Ti), one job at a time.
+
+\subsection{Metrics and statistics}
+\label{sec:metrics}
+
+The metrics are those of the earlier report. The main metric is \textbf{task success}: the
+reply has the expected action (build, ask or refuse), and for build cases the measured geometry
+of the built solid matches the target (tooth count exact; diameters, face width, bore and
+center distance within $\max(0.02\,\mathrm{mm}, 0.5\%)$). We also report task success per
+expected answer, and for the requests with a missing value how often the model \textbf{asks}
+and how often it \textbf{invents} (builds a gear although a required value is missing). All saved replies are scored by the scorer of the earlier report
+(\texttt{benchmark/score\_saved.py}, function \texttt{score\_spur}), unchanged.
+
+For each run we give task success with a 95\% Wilson interval \cite{wilson1927probable} over the
+250 requests. For each model and size we give both runs and their mean. The seed spread and the Wilson interval answer different questions: the first is the
+variation between training runs, the second the sampling error of the test set. To compare two
+sizes, or the model with and without the net, on the same requests, we use the exact McNemar test
+\cite{mcnemar1947note} per seed, without a correction for multiple tests. We planned to fit a curve of the form
+$s(n) = s_\infty - b\,n^{-c}$ to the seed means only as a description, because five sizes are
+few; we report the size at which the fitted curve reaches 90\% of $s_\infty$ only if the fit is
+stable for both seeds. The tables come from the script \texttt{code/report\_p2.py}.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+All counts are out of the 250 spur requests. The value at $n = 0$ is the base model without an
+adapter. The 0.5B values are the adapters of the earlier report \cite{sariboga2026gearcad},
+scored again with the same runner; they have one seed, and the 0.5B base value is taken from the
+earlier report. For one run, the 95\% Wilson interval on 250 requests is about $\pm 5$ to
+$\pm 6$ points. The paired tests are exact McNemar tests per seed, not corrected for multiple
+tests.
+
+\subsection{Learning curves (RQ1, RQ2)}
+
+Table~\ref{tab:curve} and Figure~\ref{fig:curve} give task success for the model alone. The two
+seeds agree closely: at every size they differ by at most 2.4 points (360M at 1600: 25.6\% and
+23.2\%). The answer to RQ2 is therefore that, with a fixed training subset, the seed changes
+the score very little, at small sizes as well as at large ones. The three curves have different
+shapes.
+
+\begin{itemize}
+  \item \textbf{Qwen2.5-0.5B (reference, one seed).} The curve is flat up to 100 dialogues
+        (28.0\% and 29.6\%, against 30.0\% for the base model). It then rises to 38.8\% at 400,
+        42.4\% at 1600 and 63.6\% at 6400.
+  \item \textbf{SmolLM2-360M.} The fine-tuned model is below its base model (28.8\%) at 25, 100
+        and 400 dialogues (22.0\%, 18.0\%, 17.6\%; $p \le 0.002$ for each seed). At 1600 it is back
+        at the level of the base model (24.4\%; $p = 0.11$ and $0.39$). At 6400 it is clearly above
+        it (49.6\%; $p \le 4\times10^{-6}$).
+  \item \textbf{SmolLM2-135M.} The fine-tuned model is below its base model (29.6\%) at every
+        size up to 1600, and the score falls with each size: 23.0\%, 21.4\%, 18.4\% and 16.4\%
+        ($p \le 0.006$ for each seed). At 6400 dialogues it reaches 34.2\%, but this does not
+        differ significantly from the base model ($p = 0.21$ and $0.29$).
+\end{itemize}
+
+\noindent No curve shows a plateau inside the measured range: each model has its highest score
+at 6400 dialogues. Because the two small curves are not monotone, the planned fit of
+$s(n) = s_\infty - b\,n^{-c}$ (Section~\ref{sec:metrics}) does not describe them, and we do not
+report it.
+
+\begin{table}[h]
+\centering
+\caption{Task success (\%) on the 250 spur requests, model alone: mean of the two seeds, with
+seed 1 / seed 2 in brackets. $n = 0$ is the base model without an adapter. The 0.5B reference has
+one seed; its interval is the 95\% Wilson interval.}
+\label{tab:curve}
+\begin{tabular}{rccc}
+\toprule
+$n$ & SmolLM2-135M & SmolLM2-360M & Qwen2.5-0.5B (one seed) \\
+\midrule
+0    & 29.6 & 28.8 & 30.0 [24.7, 35.9] \\
+25   & 23.0 (22.8 / 23.2) & 22.0 (22.0 / 22.0) & 28.0 [22.8, 33.9] \\
+100  & 21.4 (21.2 / 21.6) & 18.0 (17.6 / 18.4) & 29.6 [24.3, 35.5] \\
+400  & 18.4 (18.4 / 18.4) & 17.6 (17.6 / 17.6) & 38.8 [33.0, 45.0] \\
+1600 & 16.4 (16.8 / 16.0) & 24.4 (25.6 / 23.2) & 42.4 [36.4, 48.6] \\
+6400 & 34.2 (34.4 / 34.0) & 49.6 (50.0 / 49.2) & 63.6 [57.5, 69.3] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.82\linewidth, height=6.2cm,
+  xmin=-0.3, xmax=5.3, ymin=0, ymax=70, clip=false,
+  xtick={0,1,2,3,4,5}, xticklabels={base,25,100,400,1600,6400},
+  xlabel={Training dialogues $n$ (each step is $\times 4$; ``base'' = no adapter)},
+  ylabel={Task success (\%)},
+  ymajorgrids, grid style={draw=black!12},
+  axis line style={draw=black!45}, tick style={draw=black!45},
+  legend style={draw=none, fill=none, at={(0.02,0.98)}, anchor=north west, font=\small},
+  legend cell align=left,
+  every axis plot/.append style={line width=1.2pt},
+]
+\addplot[color=c1, mark=*, mark size=2.4pt] coordinates
+  {(0,29.6) (1,23.0) (2,21.4) (3,18.4) (4,16.4) (5,34.2)};
+\addlegendentry{SmolLM2-135M (mean of 2 seeds)}
+\addplot[color=c2, mark=square*, mark size=2.4pt] coordinates
+  {(0,28.8) (1,22.0) (2,18.0) (3,17.6) (4,24.4) (5,49.6)};
+\addlegendentry{SmolLM2-360M (mean of 2 seeds)}
+\addplot[color=c3, mark=triangle*, mark size=3pt, dashed] coordinates
+  {(0,30.0) (1,28.0) (2,29.6) (3,38.8) (4,42.4) (5,63.6)};
+\addlegendentry{Qwen2.5-0.5B (reference, 1 seed)}
+\node[anchor=west, font=\footnotesize] at (axis cs:5.05,34.2) {34.2};
+\node[anchor=west, font=\footnotesize] at (axis cs:5.05,49.6) {49.6};
+\node[anchor=west, font=\footnotesize] at (axis cs:5.05,63.6) {63.6};
+\end{axis}
+\end{tikzpicture}
+\caption{Task success on the 250 spur requests, model alone. The two seeds of each small model
+differ by at most 2.4 points, so only their mean is drawn (Table~\ref{tab:curve}). The 0.5B
+reference (dashed) has one seed.}
+\label{fig:curve}
+\end{figure}
+
+\subsection{What the models learn first}
+\label{sec:categories}
+
+Table~\ref{tab:cat} splits task success by the expected answer: complete requests (build, 119),
+invalid requests (reject; ask or refuse is correct, 47), missing-value requests (ask, 56) and
+out-of-scope requests (refuse, 28). Table~\ref{tab:ask} shows, for the missing-value requests,
+how often the model asked and how often it built a gear instead.
+
+The base models almost never build (135M: 3 of 250 replies; 360M and 0.5B: none). Their successes come only from invalid and out-of-scope
+requests; they score 0\% on complete and on missing-value requests. Fine-tuning on small sets
+changes this in the same way for both small models. They start to build, but almost never
+correctly: up to 400 dialogues, at most 8\% of complete requests succeed. At the same time they
+build where they should not. The 135M model builds a gear on 79--90\% of the missing-value
+requests at 25 to 400 dialogues and asks in none of them; the 360M model builds on 30--45\% and
+asks in 4--5\%. Out-of-scope refusals fall from 96\% (135M) and 89\% (360M) for the base models
+to 2\% at 1600 dialogues, and the rejection of invalid requests also falls. The loss on the
+requests that the base model gets right is larger than the gain on complete requests, and this
+explains the dip below the base model. At 6400 dialogues all categories recover in part: the
+360M model succeeds on 47\% of complete requests and asks in 54\% of missing-value requests,
+against 62\% and 70\% for the 0.5B model.
+
+\begin{table}[h]
+\centering
+\caption{Task success (\%) per expected answer, model alone, pooled over the two seeds (one seed
+for 0.5B). Number of requests in brackets.}
+\label{tab:cat}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{rcccccccccccc}
+\toprule
+ & \multicolumn{4}{c}{SmolLM2-135M} & \multicolumn{4}{c}{SmolLM2-360M} & \multicolumn{4}{c}{Qwen2.5-0.5B} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+$n$ & Compl. & Invalid & Missing & Out & Compl. & Invalid & Missing & Out & Compl. & Invalid & Missing & Out \\
+ & (119) & (47) & (56) & (28) & (119) & (47) & (56) & (28) & (119) & (47) & (56) & (28) \\
+\midrule
+0    & 0  & 100 & 0  & 96 & 0  & 100 & 0  & 89 & -- & -- & -- & -- \\
+25   & 4  & 88  & 0  & 39 & 2  & 91  & 4  & 29 & 9  & 81 & 14 & 46 \\
+100  & 0  & 94  & 0  & 32 & 1  & 81  & 4  & 12 & 6  & 85 & 30 & 36 \\
+400  & 6  & 77  & 0  & 11 & 8  & 67  & 5  & 2  & 24 & 79 & 34 & 46 \\
+1600 & 8  & 57  & 7  & 2  & 15 & 69  & 19 & 2  & 29 & 70 & 50 & 39 \\
+6400 & 22 & 63  & 38 & 32 & 47 & 65  & 54 & 29 & 62 & 62 & 70 & 61 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Missing-value requests (expected answer: ask), model alone: \% asked / \% built a gear
+instead. Pooled over the two seeds (112 replies; 56 for 0.5B). A reply that is neither, for
+example a refusal, counts in neither column.}
+\label{tab:ask}
+\begin{tabular}{rccc}
+\toprule
+$n$ & SmolLM2-135M & SmolLM2-360M & Qwen2.5-0.5B \\
+\midrule
+25   & 0 / 79  & 4 / 45  & 14 / 11 \\
+100  & 0 / 83  & 4 / 30  & 30 / 4 \\
+400  & 0 / 90  & 5 / 39  & 34 / 7 \\
+1600 & 7 / 31  & 19 / 12 & 50 / 0 \\
+6400 & 38 / 8  & 54 / 4  & 70 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rule net versus data (RQ3)}
+\label{sec:net}
+
+Table~\ref{tab:net} compares each adapter alone and with the rule net. The net changes the score
+only for the two small models and only below 1600 dialogues. Its largest effect is 2.0 points
+(5 requests on average) for the 135M model at 25 dialogues, and only one of the twelve
+net-versus-alone comparisons below 1600 reaches $p < 0.05$ (135M, 25 dialogues, seed 1:
+6 against 0, $p = 0.03$). From 1600 dialogues on, and for the 0.5B model at every size, the two
+scores are equal. With the net, the small models are still below their base models at every size up
+to 1600.
+
+The net is small compared with the invention rates in Table~\ref{tab:ask}. The net only acts
+when a parameter block leaves a required value empty. Most wrong builds of the small models
+probably write a value into every field, including values that the user did not give, and the
+net cannot detect such a block. So the net does not replace the data that the small models
+lack.
+
+\begin{table}[h]
+\centering
+\caption{Task success (\%), model alone and with the rule net, mean of two seeds (one seed for
+0.5B), and the gain in points.}
+\label{tab:net}
+\begin{tabular}{rccccccccc}
+\toprule
+ & \multicolumn{3}{c}{SmolLM2-135M} & \multicolumn{3}{c}{SmolLM2-360M} & \multicolumn{3}{c}{Qwen2.5-0.5B} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+$n$ & alone & + net & gain & alone & + net & gain & alone & + net & gain \\
+\midrule
+25   & 23.0 & 25.0 & +2.0 & 22.0 & 23.6 & +1.6 & 28.0 & 28.0 & 0 \\
+100  & 21.4 & 23.0 & +1.6 & 18.0 & 18.8 & +0.8 & 29.6 & 29.6 & 0 \\
+400  & 18.4 & 18.8 & +0.4 & 17.6 & 18.2 & +0.6 & 38.8 & 38.8 & 0 \\
+1600 & 16.4 & 16.4 & 0    & 24.4 & 24.4 & 0    & 42.4 & 42.4 & 0 \\
+6400 & 34.2 & 34.2 & 0    & 49.6 & 49.6 & 0    & 63.6 & 63.6 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Model size (RQ4)}
+
+Up to 400 dialogues the 135M and 360M models do not differ ($p \ge 0.12$ for every size and
+seed). From 1600 dialogues on, the 360M model is ahead: at 1600 by 8.0 points ($p \le 0.004$) and
+at 6400 by 15.4 points ($p < 10^{-5}$). The 0.5B reference is ahead of the 360M model at every
+size, by 14.0 points at 6400 ($p = 6\times10^{-5}$ against seed 1 of the 360M model). The 0.5B
+reference has one seed and comes from another model family, so the comparison with it is
+indicative only. The base models do not show this order: all three score about the same without
+an adapter (74, 72 and 75 of 250), because they almost never build.
+
+\subsection{Training cost}
+\label{sec:cost}
+
+Table~\ref{tab:cost} gives the training runs. All 20 runs together took 6.74 hours of recorded
+training time. Another program used the computer during some runs of the second seed, so some
+times are longer than the run itself needs (for example 360M at 100 dialogues: 8.3 and 41.2
+minutes). For this reason we do not compare training times between models or seeds; the times of
+the first seed are the cleaner ones. Peak GPU memory was 1.9\,GB for the 135M model and 3.6\,GB
+for the 360M model, and peak system memory about 5.7\,GB and 8.1\,GB.
+
+\begin{table}[h]
+\centering
+\caption{Training runs: optimizer steps, epochs and training time (minutes, seed 1 / seed 2).
+Some seed-2 times are longer because another program used the computer. The 360M, 1600-dialogue
+seed-2 run was interrupted and resumed from a checkpoint; its time and the total count only the
+resumed part.}
+\label{tab:cost}
+\begin{tabular}{rcccc}
+\toprule
+$n$ & Steps & Epochs & SmolLM2-135M (min) & SmolLM2-360M (min) \\
+\midrule
+25   & 30  & 15 & 4.0 / 3.0   & 8.7 / 13.2 \\
+100  & 30  & 6  & 5.1 / 3.0   & 8.3 / 41.2 \\
+400  & 38  & 2  & 4.9 / 3.5   & 6.9 / 7.0 \\
+1600 & 75  & 1  & 8.3 / 6.9   & 13.4 / 9.8 \\
+6400 & 297 & 1  & 29.3 / 21.6 & 76.6 / 129.6 \\
+\midrule
+\multicolumn{3}{l}{Total recorded training time, 20 runs} & \multicolumn{2}{c}{6.74 h} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{How much data is enough?} For this task and this generator, the answer depends
+strongly on model size. The 0.5B model gains from 400 dialogues on. The 360M model needs 6400
+dialogues to beat its untrained version, and the 135M model does not beat it significantly even
+at 6400. No model reaches a plateau by 6400 dialogues, so 6400 is not ``enough'' for any of them
+in the sense of a flat curve. This differs from the plateau near one thousand examples that
+\citet{dong2024abilities} report for general abilities of larger models, and it agrees with the
+steady gains of LoRA up to 200 examples in \citet{spiegelhalter2026finetuning}. Our task is
+narrow, but the test wording comes from a different author than the training wording, and a
+build counts only if the solid has the right dimensions.
+
+\paragraph{Why the small models first get worse.} Section~\ref{sec:categories} shows the
+mechanism. A small amount of fine-tuning teaches the small models the output format, a parameter
+block, before it teaches them when to write one and which values to put in it. They then build
+on missing-value and out-of-scope requests, which the untrained model answered correctly by not
+building, and their builds are rarely correct. Learning curves that fall before they rise are
+known in other settings \cite{viering2021shape}. For a user, this dip matters more than the
+average score: a small model trained on a few hundred dialogues invents a gear for most requests
+with a missing value.
+
+\paragraph{Data or optimizer steps?} Because of the 30-step floor, the sets of 25, 100 and 400
+dialogues train for about the same number of steps (30 to 38), and the 6400-dialogue set trains
+for about four times more steps than the 1600-dialogue set (297 against 75). The large rise at
+6400 therefore comes with both more data and more updates, and this design cannot separate the
+two (Section~\ref{sec:limits}).
+
+\paragraph{What the rule net buys.} The net adds at most 2 points, only below 1600 dialogues,
+and nothing for the 0.5B model. A net that only checks for empty fields is a safety measure, not
+a substitute for data. A net that also checked whether each value occurs in the user's message,
+like the number guard of the earlier report, may catch more of the invented builds; we did not
+test this.
+
+\paragraph{Practical advice.} On this task, a model below 0.5B parameters should not be used
+with fewer than several thousand synthetic dialogues: below that it is worse than the untrained
+model, and the rule net does not fix this. With 6400 dialogues, the 360M model trains in about
+77 minutes and the 135M model in about 29 minutes on a 4\,GB laptop GPU (seed 1), against 58
+minutes for the 0.5B model in the earlier report. Since the 0.5B model reaches a higher score at
+every size, the smaller models save memory (1.9 and 3.6\,GB of GPU memory) but not accuracy.
+
+% =====================================================================
+\section{Limitations}
+\label{sec:limits}
+
+\begin{itemize}
+  \item \textbf{AI-written test set.} All 250 test requests and their expected answers were
+        written by an AI model and not checked by a person. Some labels may be wrong, and the
+        wording may differ from that of real users. No request in this report comes from a
+        real user.
+  \item \textbf{Two seeds, one subset.} Two seeds show whether runs differ, but they cannot
+        give an estimate of the spread between runs. All seeds use the same training subset, so the spread
+        does not include the effect of drawing a different subset of the same size. The 0.5B
+        reference has one seed.
+  \item \textbf{Epochs and data size are confounded.} Because of the 30-step floor, the
+        smallest sets are seen many more times than the largest one.
+  \item \textbf{One task, one model family.} Only the spur gear task and only SmolLM2 models are
+        trained. The 0.5B reference is a different model family with one seed.
+  \item \textbf{Fixed hyperparameters.} The LoRA settings were chosen for the 0.5B model in the
+        earlier report and are not tuned for each model or size. Better settings for small
+        sets may exist.
+  \item \textbf{Fixed generator.} All data comes from one generator with fixed phrasing lists.
+        The curves say how much data from this generator is needed, not how much data of other
+        kinds.
+  \item \textbf{Training times are noisy.} Another program used the computer during some runs,
+        so the training times are only a rough guide.
+  \item \textbf{Simple rule net only.} The rule net checks only for empty fields. A stronger
+        check, such as the number guard of the earlier report, was not tested.
+  \item \textbf{Not validated for manufacturing.} As in the earlier report, the designs are not
+        checked against production standards.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+
+For spur gear parameter filling with synthetic dialogues, very small models need much more
+data than the 0.5B model before fine-tuning helps at all. Both SmolLM2 models fall below their
+untrained versions at small and middle data sizes, because they learn to write parameter blocks
+before they learn when and with which values (RQ1). With 6400 dialogues the 360M model reaches
+49.6\% task success, clearly above its base model, but the 135M model reaches only 34.2\%, not
+significantly above its base model. No curve flattens by 6400 dialogues. With a fixed training
+subset, two seeds give almost the same score at every size (RQ2). A rule net that turns
+incomplete parameter blocks into questions adds at most 2 points and does not replace data
+(RQ3). Larger models are better from 1600 dialogues on, and the one-seed 0.5B reference is
+ahead at every size (RQ4). These results come from one generator, one task, two seeds and an
+AI-written test set, so they are a first measurement for this setting, not a general rule.
+
+% =====================================================================
+\section*{Reproducibility and Availability}
+
+The code and the result tables of this report are at
+\url{https://github.com/furkansariboga/synthetic-data-size}, release v1.0.0. The data generator and the test set are those of
+\url{https://github.com/furkansariboga/gear-cad-0.5b}, release v1.0.2, which also holds the
+6400-dialogue 0.5B reference adapter. The 0.5B reference adapters for 25 to 1600 dialogues and
+the 20 SmolLM2 adapters are attached to release v1.0.0 of this repository. Code and
+adapters are under the Apache License 2.0, and this report is under the Creative Commons
+Attribution 4.0 license (CC BY 4.0).
+
+\section*{Use of AI Assistance}
+
+AI assistants did most of the work in this project. They wrote most of the code and the
+documentation, ran the training and the experiments, analysed the results, wrote the text of
+this report, and searched and checked the literature. The author gave the research idea, set
+the scope and the constraints, and made the design and publication decisions. An AI model also
+wrote all test requests of the benchmark used here and their expected answers
+(Section~\ref{sec:task}). No person checked those expected answers. All reported numbers come
+from the scripts in the repository, not from an assistant's text. The author did not check
+the results one by one. This report is not peer reviewed. It is provided as is, without
+warranty of any kind.
+
+\section*{Disclaimer}
+
+This is an AI-assisted research report, not a peer-reviewed scientific paper. The report, its
+code and its trained adapters are for research and educational use only.
+
+\begin{itemize}
+  \item They are provided ``as is'', without warranty of any kind, express or implied, including
+        any warranty of accuracy, completeness, merchantability or fitness for a particular
+        purpose.
+  \item Errors are possible. AI assistants did most of the work, and the author did not check
+        the results one by one.
+  \item Nothing in this report is engineering advice. It is not for safety-critical use. A
+        qualified engineer must check any gear or design before it is made or used.
+  \item Any use is at the reader's own risk. The author has no duty to support, correct or
+        update the report, the code or the adapters.
+  \item To the fullest extent permitted by applicable law, the author accepts no liability for
+        any direct, indirect or consequential damage or loss that arises from the use of, or
+        reliance on, this report, its code or its adapters.
+\end{itemize}
+
+\bibliographystyle{plainnat}
+\bibliography{literature/references}
+
+\end{document}

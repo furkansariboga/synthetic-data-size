@@ -1,0 +1,273 @@
+% Paper 2 bibliography. Every entry below was opened on 2026-12-24 (arXiv abstract page,
+% ACL Anthology, NeurIPS/MLSys proceedings or Hugging Face model card), except the entries
+% marked "from paper 1", which were verified for paper 1 (2026-12-22/23) and are copied as-is.
+
+% ---------- This project ----------
+@techreport{sariboga2026gearcad,
+  title       = {Small Router, Deterministic Core: A 0.5{B} Language Model as the Interface to a Verifiable Spur Gear and Gearbox Design Pipeline in {CadQuery}},
+  author      = {Sar{\i}bo{\u{g}}a, Furkan},
+  institution = {Independent researcher},
+  type        = {Research report},
+  number      = {version 1.0.2},
+  note        = {AI-assisted research report, GitHub release v1.0.2},
+  year        = {2026},
+  month       = dec,
+  url         = {https://github.com/furkansariboga/gear-cad-0.5b}
+}
+
+% ---------- Models and method ----------
+@misc{allal2025smollm2,
+  title         = {{SmolLM2}: When Smol Goes Big -- Data-Centric Training of a Small Language Model},
+  author        = {Ben Allal, Loubna and Lozhkov, Anton and Bakouch, Elie and Bl{\'a}zquez, Gabriel Mart{\'i}n and Penedo, Guilherme and Tunstall, Lewis and Marafioti, Andr{\'e}s and Kydl{\'i}{\v{c}}ek, Hynek and Piqueres Lajar{\'i}n, Agust{\'i}n and Srivastav, Vaibhav and Lochner, Joshua and Fahlgren, Caleb and Nguyen, Xuan-Son and Fourrier, Cl{\'e}mentine and Burtenshaw, Ben and Larcher, Hugo and Zhao, Haojun and Zakka, Cyril and Morlon, Mathieu and Raffel, Colin and von Werra, Leandro and Wolf, Thomas},
+  year          = {2025},
+  eprint        = {2502.02737},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  doi           = {10.48550/arXiv.2502.02737},
+  url           = {https://arxiv.org/abs/2502.02737}
+}
+
+% from paper 1
+@misc{qwen2024qwen25,
+  title         = {Qwen2.5 Technical Report},
+  author        = {{Qwen} and Yang, An and Yang, Baosong and Zhang, Beichen and Hui, Binyuan and Zheng, Bo and others},
+  year          = {2024},
+  eprint        = {2412.15115},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2412.15115}
+}
+
+% from paper 1
+@inproceedings{hu2022lora,
+  title         = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  author        = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  booktitle     = {International Conference on Learning Representations (ICLR)},
+  year          = {2022},
+  eprint        = {2106.09685},
+  archivePrefix = {arXiv}
+}
+
+@article{biderman2024loralearnsless,
+  title         = {{LoRA} Learns Less and Forgets Less},
+  author        = {Biderman, Dan and Portes, Jacob and Gonzalez Ortiz, Jose Javier and Paul, Mansheej and Greengard, Philip and Jennings, Connor and King, Daniel and Havens, Sam and Chiley, Vitaliy and Frankle, Jonathan and Blakeney, Cody and Cunningham, John P.},
+  journal       = {Transactions on Machine Learning Research},
+  year          = {2024},
+  note          = {Featured Certification},
+  eprint        = {2405.09673},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2405.09673}
+}
+
+% ---------- Learning curves and scaling ----------
+@misc{hestness2017scaling,
+  title         = {Deep Learning Scaling is Predictable, Empirically},
+  author        = {Hestness, Joel and Narang, Sharan and Ardalani, Newsha and Diamos, Gregory and Jun, Heewoo and Kianinejad, Hassan and Patwary, Md. Mostofa Ali and Yang, Yang and Zhou, Yanqi},
+  year          = {2017},
+  eprint        = {1712.00409},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/1712.00409}
+}
+
+@misc{viering2021shape,
+  title         = {The Shape of Learning Curves: A Review},
+  author        = {Viering, Tom and Loog, Marco},
+  year          = {2021},
+  eprint        = {2103.10948},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  note          = {arXiv preprint, v2 (2022)},
+  url           = {https://arxiv.org/abs/2103.10948}
+}
+
+@inproceedings{zhang2024scalingfinetuning,
+  title         = {When Scaling Meets {LLM} Finetuning: The Effect of Data, Model and Finetuning Method},
+  author        = {Zhang, Biao and Liu, Zhongtao and Cherry, Colin and Firat, Orhan},
+  booktitle     = {International Conference on Learning Representations (ICLR)},
+  year          = {2024},
+  eprint        = {2402.17193},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2402.17193}
+}
+
+@misc{qin2025syntheticscaling,
+  title         = {Scaling Laws of Synthetic Data for Language Models},
+  author        = {Qin, Zeyu and Dong, Qingxiu and Zhang, Xingxing and Dong, Li and Huang, Xiaolong and Yang, Ziyi and Khademi, Mahmoud and Zhang, Dongdong and Awadalla, Hany Hassan and Fung, Yi R. and Chen, Weizhu and Cheng, Minhao and Wei, Furu},
+  year          = {2025},
+  eprint        = {2503.19551},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2503.19551}
+}
+
+% ---------- How much fine-tuning data ----------
+@inproceedings{zhou2023lima,
+  title     = {{LIMA}: Less Is More for Alignment},
+  author    = {Zhou, Chunting and Liu, Pengfei and Xu, Puxin and Iyer, Srinivasan and Sun, Jiao and Mao, Yuning and Ma, Xuezhe and Efrat, Avia and Yu, Ping and Yu, Lili and Zhang, Susan and Ghosh, Gargi and Lewis, Mike and Zettlemoyer, Luke and Levy, Omer},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {36},
+  pages     = {55006--55021},
+  year      = {2023},
+  doi       = {10.52202/075280-2400}
+}
+
+@inproceedings{dong2024abilities,
+  title     = {How Abilities in Large Language Models are Affected by Supervised Fine-tuning Data Composition},
+  author    = {Dong, Guanting and Yuan, Hongyi and Lu, Keming and Li, Chengpeng and Xue, Mingfeng and Liu, Dayiheng and Wang, Wei and Yuan, Zheng and Zhou, Chang and Zhou, Jingren},
+  booktitle = {Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages     = {177--198},
+  year      = {2024},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2024.acl-long.12}
+}
+
+@inproceedings{lescao2021prompt,
+  title     = {How Many Data Points is a Prompt Worth?},
+  author    = {Le Scao, Teven and Rush, Alexander},
+  booktitle = {Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies},
+  pages     = {2627--2636},
+  year      = {2021},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2021.naacl-main.208}
+}
+
+@misc{spiegelhalter2026finetuning,
+  title         = {When Does Fine-Tuning Overtake Prompting? An Accuracy and Cost Analysis of Small Language Models on Narrow Tasks},
+  author        = {Spiegelhalter, Urs and Franke, J{\"o}rg K. H. and Hutter, Frank},
+  year          = {2026},
+  eprint        = {2612.05231},
+  archivePrefix = {arXiv},
+  note          = {Workshop paper, On-Device Intelligence: Foundation Models under Real-World Constraints},
+  url           = {https://arxiv.org/abs/2612.05231}
+}
+
+@misc{chih2025lowresource,
+  title         = {Low-Resource Fine-Tuning for Multi-Task Structured Information Extraction with a Billion-Parameter Instruction-Tuned Model},
+  author        = {Chih, Yu Cheng and Hou, Yong Hao},
+  year          = {2025},
+  eprint        = {2509.08381},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2509.08381}
+}
+
+% ---------- Seeds and variance ----------
+@misc{dodge2020finetuning,
+  title         = {Fine-Tuning Pretrained Language Models: Weight Initializations, Data Orders, and Early Stopping},
+  author        = {Dodge, Jesse and Ilharco, Gabriel and Schwartz, Roy and Farhadi, Ali and Hajishirzi, Hannaneh and Smith, Noah},
+  year          = {2020},
+  eprint        = {2002.06305},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2002.06305}
+}
+
+@inproceedings{mosbach2021stability,
+  title         = {On the Stability of Fine-tuning {BERT}: Misconceptions, Explanations, and Strong Baselines},
+  author        = {Mosbach, Marius and Andriushchenko, Maksym and Klakow, Dietrich},
+  booktitle     = {International Conference on Learning Representations (ICLR)},
+  year          = {2021},
+  eprint        = {2006.04884},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2006.04884}
+}
+
+@inproceedings{bouthillier2021variance,
+  title     = {Accounting for Variance in Machine Learning Benchmarks},
+  author    = {Bouthillier, Xavier and Delaunay, Pierre and Bronzi, Mirko and Trofimov, Assya and Nichyporuk, Brennan and Szeto, Justin and Mohammadi Sepahvand, Nazanin and Raff, Edward and Madan, Kanika and Voleti, Vikram and Ebrahimi Kahou, Samira and Michalski, Vincent and Arbel, Tal and Pal, Chris and Varoquaux, Ga{\"e}l and Vincent, Pascal},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  pages     = {747--769},
+  year      = {2021},
+  eprint    = {2103.03098},
+  archivePrefix = {arXiv}
+}
+
+% ---------- Synthetic data, tool calling ----------
+@inproceedings{wang2023selfinstruct,
+  title     = {Self-Instruct: Aligning Language Models with Self-Generated Instructions},
+  author    = {Wang, Yizhong and Kordi, Yeganeh and Mishra, Swaroop and Liu, Alisa and Smith, Noah A. and Khashabi, Daniel and Hajishirzi, Hannaneh},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages     = {13484--13508},
+  year      = {2023},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2023.acl-long.754}
+}
+
+@inproceedings{liu2024apigen,
+  title     = {{APIGen}: Automated Pipeline for Generating Verifiable and Diverse Function-Calling Datasets},
+  author    = {Liu, Zuxin and Hoang, Thai and Zhang, Jianguo and Zhu, Ming and Lan, Tian and Kokane, Shirley and Tan, Juntao and Yao, Weiran and Liu, Zhiwei and Feng, Yihao and Murthy, Rithesh and Yang, Liangwei and Savarese, Silvio and Niebles, Juan Carlos and Wang, Huan and Heinecke, Shelby and Xiong, Caiming},
+  booktitle = {Advances in Neural Information Processing Systems (Datasets and Benchmarks Track)},
+  volume    = {37},
+  pages     = {54463--54482},
+  year      = {2024},
+  doi       = {10.52202/079017-1725}
+}
+
+@inproceedings{kavathekar2025smallmodels,
+  title     = {Small Models, Big Tasks: An Exploratory Empirical Study on Small Language Models for Function Calling},
+  author    = {Kavathekar, Ishan and Donakanti, Raghav and Kumaraguru, Ponnurangam and Vaidhyanathan, Karthik},
+  booktitle = {Proceedings of the 29th International Conference on Evaluation and Assessment in Software Engineering (EASE)},
+  year      = {2025},
+  doi       = {10.1145/3756681.3757001},
+  eprint    = {2504.19277},
+  archivePrefix = {arXiv}
+}
+
+% from paper 1
+@inproceedings{erdogan2024tinyagent,
+  title     = {{TinyAgent}: Function Calling at the Edge},
+  author    = {Erdogan, Lutfi Eren and Lee, Nicholas and Jha, Siddharth and Kim, Sehoon and Tabrizi, Ryan and Moon, Suhong and Hooper, Coleman Richard Charles and Anumanchipalli, Gopala and Keutzer, Kurt and Gholami, Amir},
+  booktitle = {Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing: System Demonstrations},
+  pages     = {80--88},
+  year      = {2024},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/2024.emnlp-demo.9}
+}
+
+% ---------- CAD ----------
+% from paper 1
+@misc{xie2025textcadquery,
+  title         = {{Text-to-CadQuery}: Automating {CAD} Model Generation from Text with Scalable Large Language Models},
+  author        = {Xie, Haoyang and Ju, Feng},
+  year          = {2025},
+  eprint        = {2505.06507},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  note          = {arXiv preprint, v2},
+  url           = {https://arxiv.org/abs/2505.06507}
+}
+
+% from paper 1
+@article{sun2025llm4cadft,
+  title   = {Large Language Models for Computer-Aided Design Fine Tuned: Dataset and Experiments},
+  author  = {Sun, Yuewan and Li, Xingang and Sha, Zhenghui},
+  journal = {Journal of Mechanical Design},
+  volume  = {147},
+  number  = {4},
+  pages   = {041710},
+  year    = {2025},
+  doi     = {10.1115/1.4067713}
+}
+
+% ---------- Statistics (from paper 1) ----------
+@article{wilson1927probable,
+  title   = {Probable Inference, the Law of Succession, and Statistical Inference},
+  author  = {Wilson, Edwin B.},
+  journal = {Journal of the American Statistical Association},
+  volume  = {22},
+  number  = {158},
+  pages   = {209--212},
+  year    = {1927},
+  doi     = {10.1080/01621459.1927.10502953}
+}
+
+@article{mcnemar1947note,
+  title   = {Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages},
+  author  = {McNemar, Quinn},
+  journal = {Psychometrika},
+  volume  = {12},
+  number  = {2},
+  pages   = {153--157},
+  year    = {1947},
+  doi     = {10.1007/BF02295996}
+}
