@@ -7,7 +7,10 @@ code/train.py is a copy of train.py from the report 1 repository (github.com/fur
 with only the base model path changed. The other scripts import report 1's benchmark code
 and data, which are not included here.
 
-The trained adapters (not included) are modifications of:
+The trained LoRA adapters (attached as zip files to release v1.0.0, not stored in the git tree)
+are modifications of the base models below. They are LoRA weight updates obtained by fine-tuning
+on synthetic dialogues from this project; they are not the original models and are not endorsed
+by their authors:
 - SmolLM2-135M-Instruct and SmolLM2-360M-Instruct, Copyright Hugging Face, Apache License 2.0
 - Qwen2.5-0.5B-Instruct (report 1 adapters), Copyright 2024 Alibaba Cloud, Apache License 2.0
 The base models are not included.

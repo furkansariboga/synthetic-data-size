@@ -23,7 +23,7 @@ task of report 1, with report 1's Qwen2.5-0.5B-Instruct adapters as a reference.
 ## Report and adapters
 
 - The report: `paper/main.pdf` (source `paper/main.tex`, references `paper/literature/references.bib`).
-- Release v1.0.0 also holds the trained LoRA adapters, each zip with a model card, `LICENSE` and `DISCLAIMER.md`:
+- Release v1.0.0 also holds the trained LoRA adapters, each zip with a model card, `LICENSE`, `NOTICE.txt` and `DISCLAIMER.md`:
   - `gearbot-report2-smollm2-135m-adapters.zip`: 10 adapters (n = 25 to 6400, seeds 1 and 2)
   - `gearbot-report2-smollm2-360m-adapters.zip`: 10 adapters (n = 25 to 6400, seeds 1 and 2)
   - `gearbot-report2-qwen05b-reference-adapters.zip`: report 1's Qwen2.5-0.5B spur adapters for n = 25 to 1600
